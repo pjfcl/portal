@@ -1,13 +1,17 @@
 <!DOCTYPE html>
+<!--
+  Silo de Grãos v4.0 | Protocolo P.A.R.T.E.
+  Changelog v4.0:
+  - CSS autónomo embutido (sem dependência do W3.CSS externo para funcionar offline).
+  - Captura imediata sem espera síncrona de GPS (geolocalização em segundo plano + cache).
+  - Backup e restauro em JSON (exportação datada, fusão sem duplicados ou substituição).
+  - Escape seguro de HTML no renderizador, leitura protegida de localStorage e botão [ Copiar ] no relatório.
+-->
 <html lang="pt">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="icon" type="image/x-icon" href="/favicon.ico">
-    <title>Silo de Grãos v3.20 | Protocolo P.A.R.T.E.</title>
-    
-    <!-- Framework W3.CSS -->
-    <link rel="stylesheet" href="https://www.w3schools.com/w3css/4/w3.css">
+    <title>Silo de Grãos v4.0 | Protocolo P.A.R.T.E.</title>
     
     <style>
         :root {
@@ -22,16 +26,110 @@
             --font-mono: "IBM Plex Mono", "Courier New", monospace;
         }
 
+        *, *::before, *::after {
+            box-sizing: border-box;
+        }
+
         body {
-            background-color: var(--bg-color) !important;
-            color: var(--text-color) !important;
+            margin: 0;
+            background-color: var(--bg-color);
+            color: var(--text-color);
             font-family: var(--font-serif);
             line-height: 1.6;
             padding-bottom: 165px;
         }
 
-        .font-sans { font-family: var(--font-sans) !important; }
-        .font-mono { font-family: var(--font-mono) !important; }
+        .font-sans { font-family: var(--font-sans); }
+        .font-mono { font-family: var(--font-mono); }
+        .font-serif { font-family: var(--font-serif); }
+
+        /* Utilitários de layout locais (substitui W3.CSS sem rede) */
+        .w3-content { margin-left: auto; margin-right: auto; }
+        .w3-padding { padding: 8px 16px; }
+        .w3-padding-small { padding: 4px 8px; }
+        .w3-padding-16 { padding-top: 16px; padding-bottom: 16px; }
+        .w3-padding-large { padding: 16px 24px; }
+        .w3-margin-top { margin-top: 16px; }
+        .w3-margin-bottom { margin-bottom: 16px; }
+        .w3-section { margin-top: 16px; margin-bottom: 16px; }
+        .w3-panel { padding: 12px 16px; margin-top: 16px; margin-bottom: 16px; }
+        .w3-container { padding: 0.01em 16px; }
+        .w3-border { border: 1px solid #ccc; }
+        .w3-border-bottom { border-bottom: 1px solid #ccc; }
+        .w3-small { font-size: 14px; }
+        .w3-medium { font-size: 15px; }
+        .w3-large { font-size: 18px; }
+        .w3-xlarge { font-size: 24px; }
+        .w3-tiny { font-size: 11px; }
+        .w3-uppercase { text-transform: uppercase; }
+        .w3-wide { letter-spacing: 4px; }
+        .w3-bold { font-weight: 700; }
+        .w3-italic { font-style: italic; }
+        .w3-center { text-align: center; }
+        .w3-right-align { text-align: right; }
+        .w3-white { background-color: #ffffff; color: #000000; }
+        .w3-hide { display: none !important; }
+
+        .w3-flex { display: flex; }
+        .w3-justify-between { justify-content: space-between; }
+        .w3-items-center { align-items: center; }
+
+        .w3-button {
+            border: none;
+            display: inline-block;
+            padding: 8px 16px;
+            vertical-align: middle;
+            overflow: hidden;
+            text-decoration: none;
+            color: inherit;
+            background-color: transparent;
+            text-align: center;
+            cursor: pointer;
+            white-space: nowrap;
+            font-family: inherit;
+        }
+        .w3-button:hover { opacity: 0.9; }
+        .w3-block { display: block; width: 100%; }
+
+        .w3-input {
+            padding: 8px;
+            display: block;
+            border: none;
+            border-bottom: 1px solid #ccc;
+            width: 100%;
+            font-family: inherit;
+        }
+        textarea.w3-input { resize: vertical; }
+
+        .w3-row-padding {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        .w3-row-padding > .w3-third {
+            flex: 1 1 150px;
+        }
+
+        .w3-modal {
+            display: none;
+            position: fixed;
+            z-index: 200;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(0, 0, 0, 0.45);
+            padding-top: 60px;
+        }
+        .w3-modal-content {
+            margin: auto;
+            position: relative;
+            width: 92%;
+        }
+        .w3-card-4 {
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2), 0 4px 20px rgba(0, 0, 0, 0.19);
+        }
 
         .grain-card {
             background-color: var(--card-bg);
@@ -102,14 +200,14 @@
         <nav class="w3-margin-top font-sans w3-small w3-uppercase" style="letter-spacing: 0.08em; color: var(--muted-color);">
             <a href="https://paulolopes.org" style="color: inherit; text-decoration: none;">paulolopes.org</a> / 
             <a href="../index.html" style="color: inherit; text-decoration: none;">artefactos</a> / 
-            <span style="color: var(--text-color);">silo v3.20</span>
+            <span style="color: var(--text-color);">silo v4.0</span>
         </nav>
 
         <!-- Cabeçalho -->
-        <header class="w3-padding-16 w3-border-bottom" style="border-color: var(--border-color) !important;">
+        <header class="w3-padding-16 w3-border-bottom" style="border-color: var(--border-color);">
             <div class="w3-flex w3-justify-between w3-items-center">
                 <div>
-                    <h1 class="w3-xlarge font-sans w3-wide" style="margin: 0; color: var(--text-color); font-weight: 600;">🌾 SILO DE GRÃOS</h1>
+                    <h1 class="w3-xlarge font-sans w3-wide" style="margin: 0; color: var(--text-color); font-weight: 600;">SILO DE GRÃOS</h1>
                     <p class="font-mono w3-tiny w3-uppercase" style="margin: 0; color: var(--accent-color); letter-spacing: 0.1em;">Protocolo P.A.R.T.E. — Registo Auto-Etnográfico</p>
                 </div>
                 <span id="contadorSilo" class="font-mono w3-tiny" style="color: var(--muted-color);">0 grãos</span>
@@ -128,7 +226,7 @@
         </section>
 
         <!-- Área de Exportação / Relatório Completo (com opção de cópia manual e fecho) -->
-        <section id="areaExportacao" class="w3-panel w3-hide w3-padding w3-border" style="background-color: #f5f2eb; border-color: var(--border-color) !important;">
+        <section id="areaExportacao" class="w3-panel w3-hide w3-padding w3-border" style="background-color: #f5f2eb; border-color: var(--border-color);">
             <div class="w3-flex w3-justify-between w3-items-center w3-margin-bottom">
                 <p id="estadoCopia" class="font-mono w3-tiny w3-uppercase w3-bold" style="color: var(--accent-color); margin: 0;">Relatório Preparado:</p>
                 <div>
@@ -136,7 +234,7 @@
                     <button onclick="fecharRelatorio()" class="btn-action font-mono" style="color: var(--accent-color); font-weight: bold;">[ Fechar ]</button>
                 </div>
             </div>
-            <textarea id="resultadoFinal" class="w3-input font-mono w3-tiny w3-white w3-border" rows="6" readonly style="border-color: var(--border-color) !important;"></textarea>
+            <textarea id="resultadoFinal" class="w3-input font-mono w3-tiny w3-white w3-border" rows="6" readonly style="border-color: var(--border-color);"></textarea>
             <p class="font-sans w3-tiny w3-italic" style="color: var(--muted-color); margin-top: 6px; margin-bottom: 0;">Se o navegador móvel bloquear a cópia automática, use [ Copiar ] ou selecione manualmente o bloco acima.</p>
         </section>
 
@@ -170,30 +268,30 @@
     <div id="modalEdicao" class="w3-modal">
         <div class="w3-modal-content w3-card-4 w3-padding-large" style="max-width: 550px; background-color: var(--bg-color);">
             <div class="w3-container">
-                <h3 class="font-sans w3-medium w3-uppercase w3-border-bottom w3-padding-small" style="border-color: var(--border-color) !important; color: var(--accent-color);">
+                <h3 class="font-sans w3-medium w3-uppercase w3-border-bottom w3-padding-small" style="border-color: var(--border-color); color: var(--accent-color);">
                     Editar Grão
                 </h3>
                 
                 <input type="hidden" id="editIndex">
                 
-                <div class="w3-row-padding w3-section" style="margin-left:-16px; margin-right:-16px;">
+                <div class="w3-row-padding w3-section">
                     <div class="w3-third">
                         <label class="font-mono w3-tiny w3-uppercase">Data:</label>
-                        <input type="text" id="editData" class="w3-input font-mono w3-small w3-border" style="border-color: var(--border-color) !important;">
+                        <input type="text" id="editData" class="w3-input font-mono w3-small w3-border" style="border-color: var(--border-color);">
                     </div>
                     <div class="w3-third">
                         <label class="font-mono w3-tiny w3-uppercase">Hora:</label>
-                        <input type="text" id="editHora" class="w3-input font-mono w3-small w3-border" style="border-color: var(--border-color) !important;">
+                        <input type="text" id="editHora" class="w3-input font-mono w3-small w3-border" style="border-color: var(--border-color);">
                     </div>
                     <div class="w3-third">
                         <label class="font-mono w3-tiny w3-uppercase">Local:</label>
-                        <input type="text" id="editLocal" class="w3-input font-mono w3-small w3-border" style="border-color: var(--border-color) !important;">
+                        <input type="text" id="editLocal" class="w3-input font-mono w3-small w3-border" style="border-color: var(--border-color);">
                     </div>
                 </div>
 
                 <div class="w3-section">
                     <label class="font-mono w3-tiny w3-uppercase">Texto do Grão:</label>
-                    <textarea id="editTexto" class="w3-input font-serif w3-border" rows="6" style="border-color: var(--border-color) !important;"></textarea>
+                    <textarea id="editTexto" class="w3-input font-serif w3-border" rows="6" style="border-color: var(--border-color);"></textarea>
                 </div>
 
                 <div class="w3-section w3-right-align">
@@ -327,7 +425,7 @@
 
                 return `
                     <div class="grain-card w3-padding w3-margin-bottom">
-                        <div class="w3-flex w3-justify-between w3-items-center w3-border-bottom w3-padding-small" style="border-color: var(--border-color) !important;">
+                        <div class="w3-flex w3-justify-between w3-items-center w3-border-bottom w3-padding-small" style="border-color: var(--border-color);">
                             <span class="timestamp">${dataEsc} — ${horaEsc}${locEsc}</span>
                             <div>
                                 <button onclick="copiarGraoIndividual(${actualIndex})" class="btn-action">[ Copiar ]</button>
@@ -452,7 +550,7 @@
         function prepararSessao() {
             if (silo.length === 0) return alert("Silo vazio!");
             
-            let output = `ini:\n\n### 🌾 RELATÓRIO DE COLHEITA (${new Date().toLocaleDateString('pt-PT')})\n\n`;
+            let output = `ini:\n\n### RELATÓRIO DE COLHEITA (${new Date().toLocaleDateString('pt-PT')})\n\n`;
             silo.forEach(g => { 
                 output += `● [${g.data} ${g.hora}${formatarLocalRelatorio(g.local)}] ${g.texto}\n`; 
             });
@@ -474,7 +572,7 @@
             }
 
             const payload = {
-                versao: "3.20",
+                versao: "4.0",
                 exportado_em: new Date().toISOString(),
                 total: silo.length,
                 graos: silo
