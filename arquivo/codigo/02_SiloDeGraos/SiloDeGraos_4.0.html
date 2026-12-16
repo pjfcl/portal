@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<!--
+  Silo de Grãos v4.0 | Protocolo P.A.R.T.E.
+  Changelog v4.0:
+  - CSS autónomo embutido (sem dependência do W3.CSS externo para funcionar offline).
+  - Captura imediata sem espera síncrona de GPS (geolocalização em segundo plano + cache).
+  - Backup e restauro em JSON (exportação datada, fusão sem duplicados ou substituição).
+  - Escape seguro de HTML no renderizador, leitura protegida de localStorage e botão [ Copiar ] no relatório.
+-->
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Silo de Grãos v4.0 | Protocolo P.A.R.T.E.</title>
+    
+    <style>
+        :root {
+            --bg-color: #fcfbf9;          /* Marfim de Arquivo */
+            --text-color: #2c2a29;        /* Antracite Profundo */
+            --accent-color: #8c2d19;      /* Vermelho Óxido */
+            --muted-color: #6e6b66;       /* Pedra / Grafite */
+            --border-color: #dcd7d0;      /* Linha subtil */
+            --card-bg: #ffffff;
+            --font-serif: "Cardo", "Baskerville", "Georgia", "Times New Roman", serif;
+            --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            --font-mono: "IBM Plex Mono", "Courier New", monospace;
+        }
+
+        *, *::before, *::after {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: var(--font-serif);
+            line-height: 1.6;
+            padding-bottom: 165px;
+        }
+
+        .font-sans { font-family: var(--font-sans); }
+        .font-mono { font-family: var(--font-mono); }
+        .font-serif { font-family: var(--font-serif); }
+
+        /* Utilitários de layout locais (substitui W3.CSS sem rede) */
+        .w3-content { margin-left: auto; margin-right: auto; }
+        .w3-padding { padding: 8px 16px; }
+        .w3-padding-small { padding: 4px 8px; }
+        .w3-padding-16 { padding-top: 16px; padding-bottom: 16px; }
+        .w3-padding-large { padding: 16px 24px; }
+        .w3-margin-top { margin-top: 16px; }
+        .w3-margin-bottom { margin-bottom: 16px; }
+        .w3-section { margin-top: 16px; margin-bottom: 16px; }
+        .w3-panel { padding: 12px 16px; margin-top: 16px; margin-bottom: 16px; }
+        .w3-container { padding: 0.01em 16px; }
+        .w3-border { border: 1px solid #ccc; }
+        .w3-border-bottom { border-bottom: 1px solid #ccc; }
+        .w3-small { font-size: 14px; }
+        .w3-medium { font-size: 15px; }
+        .w3-large { font-size: 18px; }
+        .w3-xlarge { font-size: 24px; }
+        .w3-tiny { font-size: 11px; }
+        .w3-uppercase { text-transform: uppercase; }
+        .w3-wide { letter-spacing: 4px; }
+        .w3-bold { font-weight: 700; }
+        .w3-italic { font-style: italic; }
+        .w3-center { text-align: center; }
+        .w3-right-align { text-align: right; }
+        .w3-white { background-color: #ffffff; color: #000000; }
+        .w3-hide { display: none !important; }
+
+        .w3-flex { display: flex; }
+        .w3-justify-between { justify-content: space-between; }
+        .w3-items-center { align-items: center; }
+
+        .w3-button {
+            border: none;
+            display: inline-block;
+            padding: 8px 16px;
+            vertical-align: middle;
+            overflow: hidden;
+            text-decoration: none;
+            color: inherit;
+            background-color: transparent;
+            text-align: center;
+            cursor: pointer;
+            white-space: nowrap;
+            font-family: inherit;
+        }
+        .w3-button:hover { opacity: 0.9; }
+        .w3-block { display: block; width: 100%; }
+
+        .w3-input {
+            padding: 8px;
+            display: block;
+            border: none;
+            border-bottom: 1px solid #ccc;
+            width: 100%;
+            font-family: inherit;
+        }
+        textarea.w3-input { resize: vertical; }
+
+        .w3-row-padding {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        .w3-row-padding > .w3-third {
+            flex: 1 1 150px;
+        }
+
+        .w3-modal {
+            display: none;
+            position: fixed;
+            z-index: 200;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(0, 0, 0, 0.45);
+            padding-top: 60px;
+        }
+        .w3-modal-content {
+            margin: auto;
+            position: relative;
+            width: 92%;
+        }
+        .w3-card-4 {
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2), 0 4px 20px rgba(0, 0, 0, 0.19);
+        }
+
+        .grain-card {
+            background-color: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-left: 4px solid var(--accent-color);
+            transition: border-color 0.2s ease;
+        }
+
+        .timestamp {
+            font-family: var(--font-mono);
+            font-size: 0.75rem;
+            color: var(--muted-color);
+        }
+
+        .btn-action {
+            font-family: var(--font-sans);
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            background: transparent;
+            border: none;
+            color: var(--muted-color);
+            cursor: pointer;
+            padding: 2px 6px;
+        }
+
+        .btn-action:hover {
+            color: var(--accent-color);
+        }
+
+        .btn-delete:hover {
+            color: #b71c1c;
+        }
+
+        /* Área de Texto Expandida para Escrita Auto-Etnográfica */
+        #graoInput {
+            min-height: 180px;
+            font-size: 1.05rem;
+            line-height: 1.7;
+            border: 1px solid var(--border-color);
+            padding: 12px;
+            background-color: #ffffff;
+        }
+
+        #graoInput:focus {
+            outline: 1px solid var(--accent-color);
+            border-color: var(--accent-color);
+        }
+
+        /* Barra de Ações Fixa no Fundo */
+        .sticky-footer {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background-color: rgba(252, 251, 249, 0.96);
+            border-top: 1px solid var(--border-color);
+            backdrop-filter: blur(5px);
+            z-index: 100;
+        }
+    </style>
+</head>
+<body>
+
+    <main class="w3-content w3-padding" style="max-width: 650px;">
+        
+        <!-- Navegação / Breadcrumb -->
+        <nav class="w3-margin-top font-sans w3-small w3-uppercase" style="letter-spacing: 0.08em; color: var(--muted-color);">
+            <a href="https://paulolopes.org" style="color: inherit; text-decoration: none;">paulolopes.org</a> / 
+            <a href="../index.html" style="color: inherit; text-decoration: none;">artefactos</a> / 
+            <span style="color: var(--text-color);">silo v4.0</span>
+        </nav>
+
+        <!-- Cabeçalho -->
+        <header class="w3-padding-16 w3-border-bottom" style="border-color: var(--border-color);">
+            <div class="w3-flex w3-justify-between w3-items-center">
+                <div>
+                    <h1 class="w3-xlarge font-sans w3-wide" style="margin: 0; color: var(--text-color); font-weight: 600;">SILO DE GRÃOS</h1>
+                    <p class="font-mono w3-tiny w3-uppercase" style="margin: 0; color: var(--accent-color); letter-spacing: 0.1em;">Protocolo P.A.R.T.E. — Registo Auto-Etnográfico</p>
+                </div>
+                <span id="contadorSilo" class="font-mono w3-tiny" style="color: var(--muted-color);">0 grãos</span>
+            </div>
+        </header>
+
+        <!-- Formulário Ampliado de Captura de Campo -->
+        <section class="w3-section w3-padding-small">
+            <label for="graoInput" class="font-mono w3-tiny w3-uppercase" style="color: var(--muted-color); display: block; margin-bottom: 6px;">
+                Registo de Campo (Janela de Escrita):
+            </label>
+            <textarea id="graoInput" class="w3-input font-serif w3-border" rows="8" placeholder="O que o Sensor captou? Observações da cozinha, do terreno ou da teoria... (Ctrl+Enter para capturar)"></textarea>
+            <button onclick="adicionarGrao()" class="w3-button w3-block font-sans w3-small w3-uppercase w3-margin-top" style="background-color: var(--accent-color); color: #ffffff; letter-spacing: 0.08em; padding: 12px; font-weight: 600;">
+                CAPTURAR GRÃO
+            </button>
+        </section>
+
+        <!-- Área de Exportação / Relatório Completo (com opção de cópia manual e fecho) -->
+        <section id="areaExportacao" class="w3-panel w3-hide w3-padding w3-border" style="background-color: #f5f2eb; border-color: var(--border-color);">
+            <div class="w3-flex w3-justify-between w3-items-center w3-margin-bottom">
+                <p id="estadoCopia" class="font-mono w3-tiny w3-uppercase w3-bold" style="color: var(--accent-color); margin: 0;">Relatório Preparado:</p>
+                <div>
+                    <button onclick="copiarBlocoRelatorio()" class="btn-action font-mono" style="color: var(--text-color); font-weight: bold;">[ Copiar ]</button>
+                    <button onclick="fecharRelatorio()" class="btn-action font-mono" style="color: var(--accent-color); font-weight: bold;">[ Fechar ]</button>
+                </div>
+            </div>
+            <textarea id="resultadoFinal" class="w3-input font-mono w3-tiny w3-white w3-border" rows="6" readonly style="border-color: var(--border-color);"></textarea>
+            <p class="font-sans w3-tiny w3-italic" style="color: var(--muted-color); margin-top: 6px; margin-bottom: 0;">Se o navegador móvel bloquear a cópia automática, use [ Copiar ] ou selecione manualmente o bloco acima.</p>
+        </section>
+
+        <!-- Histórico de Grãos Capturados -->
+        <section id="listaGraos" class="w3-section"></section>
+
+    </main>
+
+    <!-- Rodapé Fixo com Ações Globais e Backup JSON -->
+    <div class="sticky-footer w3-padding">
+        <div class="w3-content" style="max-width: 650px;">
+            <button onclick="prepararSessao()" class="w3-button w3-block font-sans w3-medium w3-uppercase" style="background-color: var(--text-color); color: var(--bg-color); letter-spacing: 0.08em; font-weight: 600; padding: 12px;">
+                COLHEITA TOTAL
+            </button>
+            <div class="w3-center w3-margin-top" style="display: flex; flex-wrap: wrap; justify-content: center; gap: 6px;">
+                <button onclick="exportarBackupJson()" class="btn-action w3-tiny font-mono" style="color: var(--text-color);">
+                    [ Backup JSON ]
+                </button>
+                <button onclick="acionarImportacaoJson()" class="btn-action w3-tiny font-mono" style="color: var(--text-color);">
+                    [ Restaurar JSON ]
+                </button>
+                <button onclick="limparTudo()" class="btn-action btn-delete w3-tiny font-mono">
+                    [ Esvaziar Silo ]
+                </button>
+                <input type="file" id="importJsonInput" accept=".json,application/json" style="display: none;" onchange="importarBackupJson(event)">
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Edição Individual -->
+    <div id="modalEdicao" class="w3-modal">
+        <div class="w3-modal-content w3-card-4 w3-padding-large" style="max-width: 550px; background-color: var(--bg-color);">
+            <div class="w3-container">
+                <h3 class="font-sans w3-medium w3-uppercase w3-border-bottom w3-padding-small" style="border-color: var(--border-color); color: var(--accent-color);">
+                    Editar Grão
+                </h3>
+                
+                <input type="hidden" id="editIndex">
+                
+                <div class="w3-row-padding w3-section">
+                    <div class="w3-third">
+                        <label class="font-mono w3-tiny w3-uppercase">Data:</label>
+                        <input type="text" id="editData" class="w3-input font-mono w3-small w3-border" style="border-color: var(--border-color);">
+                    </div>
+                    <div class="w3-third">
+                        <label class="font-mono w3-tiny w3-uppercase">Hora:</label>
+                        <input type="text" id="editHora" class="w3-input font-mono w3-small w3-border" style="border-color: var(--border-color);">
+                    </div>
+                    <div class="w3-third">
+                        <label class="font-mono w3-tiny w3-uppercase">Local:</label>
+                        <input type="text" id="editLocal" class="w3-input font-mono w3-small w3-border" style="border-color: var(--border-color);">
+                    </div>
+                </div>
+
+                <div class="w3-section">
+                    <label class="font-mono w3-tiny w3-uppercase">Texto do Grão:</label>
+                    <textarea id="editTexto" class="w3-input font-serif w3-border" rows="6" style="border-color: var(--border-color);"></textarea>
+                </div>
+
+                <div class="w3-section w3-right-align">
+                    <button onclick="fecharModal()" class="w3-button font-sans w3-small w3-uppercase" style="background-color: var(--border-color); color: var(--text-color);">Cancelar</button>
+                    <button onclick="salvarEdicao()" class="w3-button font-sans w3-small w3-uppercase" style="background-color: var(--accent-color); color: #ffffff;">Guardar Alterações</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Script de Gestão, Geolocalização Assíncrona (Zero-Wait), Backup JSON e Segurança -->
+    <script>
+        const STORAGE_KEY = 'silo_graos';
+        let ultimaLocalizacaoConhecida = null;
+
+        function carregarSiloSeguro() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return [];
+                const parsed = JSON.parse(raw);
+                if (!Array.isArray(parsed)) return [];
+                return parsed.filter(item => item && typeof item.texto === 'string');
+            } catch (err) {
+                console.error('Erro ao ler localStorage do Silo:', err);
+                return [];
+            }
+        }
+
+        let silo = carregarSiloSeguro();
+
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function gerarIdUnico() {
+            return `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+        }
+
+        // Captura de GPS em segundo plano sem bloquear a gravação nem a escrita (JIT)
+        function atualizarLocalizacaoAssincrona(graoId) {
+            if (!navigator.geolocation) return;
+
+            navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                    const lat = pos.coords.latitude.toFixed(4);
+                    const lon = pos.coords.longitude.toFixed(4);
+                    const coords = `${lat}, ${lon}`;
+                    ultimaLocalizacaoConhecida = {
+                        coords,
+                        timestamp: Date.now()
+                    };
+
+                    const idx = silo.findIndex(g => g.id === graoId);
+                    if (idx !== -1 && (silo[idx].local === '[a localizar...]' || silo[idx].local === '[sem local]')) {
+                        silo[idx].local = coords;
+                        salvarERenderizar();
+                    }
+                },
+                () => {
+                    const idx = silo.findIndex(g => g.id === graoId);
+                    if (idx !== -1 && silo[idx].local === '[a localizar...]') {
+                        silo[idx].local = '[sem local]';
+                        salvarERenderizar();
+                    }
+                },
+                { timeout: 6000, maximumAge: 120000, enableHighAccuracy: false }
+            );
+        }
+
+        function adicionarGrao() {
+            const el = document.getElementById('graoInput');
+            const texto = el.value.trim();
+            if (!texto) return;
+
+            el.value = '';
+
+            const agora = new Date();
+            const id = gerarIdUnico();
+            const cacheValida = ultimaLocalizacaoConhecida && (Date.now() - ultimaLocalizacaoConhecida.timestamp < 120000);
+            const localInicial = navigator.geolocation
+                ? (cacheValida ? ultimaLocalizacaoConhecida.coords : '[a localizar...]')
+                : '[sem local]';
+
+            const novoGrao = {
+                id: id,
+                texto: texto,
+                data: agora.toLocaleDateString('pt-PT'),
+                hora: agora.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' }),
+                iso: agora.toISOString(),
+                local: localInicial
+            };
+
+            silo.push(novoGrao);
+            fecharRelatorio();
+            salvarERenderizar();
+
+            if (navigator.geolocation) {
+                atualizarLocalizacaoAssincrona(id);
+            }
+        }
+
+        function salvarERenderizar() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(silo));
+            } catch (err) {
+                alert('Aviso: não foi possível gravar no armazenamento local do navegador. Faça um Backup JSON.');
+            }
+
+            const contador = document.getElementById('contadorSilo');
+            if (contador) {
+                contador.textContent = `${silo.length} ${silo.length === 1 ? 'grão' : 'grãos'}`;
+            }
+
+            const container = document.getElementById('listaGraos');
+            if (silo.length === 0) {
+                container.innerHTML = `<p class="font-sans w3-center w3-small w3-italic" style="color: var(--muted-color); padding: 2rem 0;">O silo está vazio. Capture novas impressões acima.</p>`;
+                return;
+            }
+
+            const HTML = silo.slice().reverse().map((g, reverseIndex) => {
+                const actualIndex = silo.length - 1 - reverseIndex;
+                const dataEsc = escapeHtml(g.data);
+                const horaEsc = escapeHtml(g.hora);
+                const locEsc = g.local ? ` &bull; ${escapeHtml(g.local)}` : '';
+                const textoEsc = escapeHtml(g.texto);
+
+                return `
+                    <div class="grain-card w3-padding w3-margin-bottom">
+                        <div class="w3-flex w3-justify-between w3-items-center w3-border-bottom w3-padding-small" style="border-color: var(--border-color);">
+                            <span class="timestamp">${dataEsc} — ${horaEsc}${locEsc}</span>
+                            <div>
+                                <button onclick="copiarGraoIndividual(${actualIndex})" class="btn-action">[ Copiar ]</button>
+                                <button onclick="abrirEdicao(${actualIndex})" class="btn-action">[ Editar ]</button>
+                                <button onclick="apagarGrao(${actualIndex})" class="btn-action btn-delete">[ Apagar ]</button>
+                            </div>
+                        </div>
+                        <div class="w3-padding-small font-serif" style="margin-top: 0.5rem; color: var(--text-color); white-space: pre-wrap;">${textoEsc}</div>
+                    </div>
+                `;
+            }).join('');
+
+            container.innerHTML = HTML;
+        }
+
+        async function tentarCopiarTexto(texto) {
+            const estado = document.getElementById('estadoCopia');
+            try {
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    await navigator.clipboard.writeText(texto);
+                    if (estado) estado.textContent = 'Relatório Copiado para Transferência:';
+                    return;
+                }
+            } catch (_err) {
+                // Fallback para execCommand abaixo
+            }
+
+            const txt = document.getElementById('resultadoFinal');
+            if (txt) {
+                txt.focus();
+                txt.select();
+                try {
+                    const ok = document.execCommand('copy');
+                    if (estado) {
+                        estado.textContent = ok
+                            ? 'Relatório Copiado para Transferência:'
+                            : 'Relatório Pronto (use [ Copiar ] ou copie manualmente):';
+                    }
+                } catch (_e) {
+                    if (estado) estado.textContent = 'Relatório Pronto (copie manualmente abaixo):';
+                }
+            }
+        }
+
+        function copiarBlocoRelatorio() {
+            const txt = document.getElementById('resultadoFinal');
+            if (!txt || !txt.value) return;
+            tentarCopiarTexto(txt.value);
+        }
+
+        function formatarLocalRelatorio(local) {
+            if (!local || local === '[a localizar...]') return ' @ [sem local]';
+            return ` @ ${local}`;
+        }
+
+        // Exportação Individual (Protocolo g:)
+        function copiarGraoIndividual(index) {
+            const g = silo[index];
+            if (!g) return;
+            const output = `g:\n● [${g.data} ${g.hora}${formatarLocalRelatorio(g.local)}] ${g.texto}`;
+
+            const area = document.getElementById('areaExportacao');
+            const txt = document.getElementById('resultadoFinal');
+            area.classList.remove('w3-hide');
+            txt.value = output;
+            txt.select();
+
+            tentarCopiarTexto(output);
+        }
+
+        function fecharRelatorio() {
+            document.getElementById('areaExportacao').classList.add('w3-hide');
+        }
+
+        function apagarGrao(index) {
+            if (confirm("Deseja apagar este grão individual?")) {
+                silo.splice(index, 1);
+                salvarERenderizar();
+            }
+        }
+
+        function abrirEdicao(index) {
+            const grao = silo[index];
+            if (!grao) return;
+            document.getElementById('editIndex').value = index;
+            document.getElementById('editData').value = grao.data;
+            document.getElementById('editHora').value = grao.hora;
+            document.getElementById('editLocal').value = grao.local || '[sem local]';
+            document.getElementById('editTexto').value = grao.texto;
+            document.getElementById('modalEdicao').style.display = 'block';
+        }
+
+        function fecharModal() {
+            document.getElementById('modalEdicao').style.display = 'none';
+        }
+
+        function salvarEdicao() {
+            const index = parseInt(document.getElementById('editIndex').value, 10);
+            const data = document.getElementById('editData').value.trim();
+            const hora = document.getElementById('editHora').value.trim();
+            const local = document.getElementById('editLocal').value.trim();
+            const texto = document.getElementById('editTexto').value.trim();
+
+            if (!texto) {
+                alert("O texto do grão não pode ficar vazio.");
+                return;
+            }
+
+            const existente = silo[index] || {};
+            silo[index] = {
+                ...existente,
+                texto,
+                data,
+                hora,
+                local: local || '[sem local]'
+            };
+            fecharModal();
+            salvarERenderizar();
+        }
+
+        // Exportação Global (Protocolo ini:)
+        function prepararSessao() {
+            if (silo.length === 0) return alert("Silo vazio!");
+            
+            let output = `ini:\n\n### RELATÓRIO DE COLHEITA (${new Date().toLocaleDateString('pt-PT')})\n\n`;
+            silo.forEach(g => { 
+                output += `● [${g.data} ${g.hora}${formatarLocalRelatorio(g.local)}] ${g.texto}\n`; 
+            });
+
+            const area = document.getElementById('areaExportacao');
+            const txt = document.getElementById('resultadoFinal');
+            area.classList.remove('w3-hide');
+            txt.value = output;
+            txt.select();
+
+            tentarCopiarTexto(output);
+        }
+
+        // Backup JSON (Exportação de Segurança do Stock)
+        function exportarBackupJson() {
+            if (silo.length === 0) {
+                alert("O silo está vazio; não há grãos para exportar.");
+                return;
+            }
+
+            const payload = {
+                versao: "4.0",
+                exportado_em: new Date().toISOString(),
+                total: silo.length,
+                graos: silo
+            };
+
+            const jsonStr = JSON.stringify(payload, null, 2);
+            const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const dataSlug = new Date().toISOString().slice(0, 10);
+
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `silo-de-graos-backup-${dataSlug}.json`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+        }
+
+        function acionarImportacaoJson() {
+            const input = document.getElementById('importJsonInput');
+            if (input) {
+                input.value = '';
+                input.click();
+            }
+        }
+
+        function importarBackupJson(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const parsed = JSON.parse(String(e.target.result || ''));
+                    const listaImportada = Array.isArray(parsed)
+                        ? parsed
+                        : (Array.isArray(parsed && parsed.graos) ? parsed.graos : null);
+
+                    if (!listaImportada) {
+                        alert("Formato de backup JSON inválido.");
+                        return;
+                    }
+
+                    const validos = listaImportada
+                        .filter(g => g && typeof g.texto === 'string' && g.texto.trim())
+                        .map(g => ({
+                            id: g.id || gerarIdUnico(),
+                            texto: g.texto.trim(),
+                            data: String(g.data || new Date().toLocaleDateString('pt-PT')),
+                            hora: String(g.hora || '00:00'),
+                            iso: g.iso || '',
+                            local: String(g.local || '[sem local]')
+                        }));
+
+                    if (validos.length === 0) {
+                        alert("O ficheiro JSON não contém grãos válidos.");
+                        return;
+                    }
+
+                    const substituir = confirm(
+                        `Encontrados ${validos.length} grãos no backup.\n\n` +
+                        `Clique em OK para FUNDIR com os grãos atuais (${silo.length}).\n` +
+                        `Clique em Cancelar para escolher se pretende substituir tudo.`
+                    );
+
+                    if (substituir) {
+                        const chavesExistentes = new Set(silo.map(g => `${g.data}|${g.hora}|${g.texto}`));
+                        let adicionados = 0;
+                        validos.forEach(item => {
+                            const chave = `${item.data}|${item.hora}|${item.texto}`;
+                            if (!chavesExistentes.has(chave)) {
+                                silo.push(item);
+                                chavesExistentes.add(chave);
+                                adicionados++;
+                            }
+                        });
+                        salvarERenderizar();
+                        alert(`Backup fundido: ${adicionados} novos grãos adicionados.`);
+                    } else if (confirm(`Pretende SUBSTITUIR integralmente os ${silo.length} grãos atuais pelos ${validos.length} do backup?`)) {
+                        silo = validos;
+                        salvarERenderizar();
+                        alert(`Silo restaurado com ${validos.length} grãos.`);
+                    }
+                } catch (err) {
+                    alert("Erro ao ler o ficheiro JSON: " + err.message);
+                }
+            };
+            reader.readAsText(file, 'utf-8');
+        }
+
+        function limparTudo() {
+            if (silo.length === 0) return;
+            if (confirm(`Deseja esvaziar todo o silo (${silo.length} grãos)? Certifique-se de que já fez Colheita Total ou Backup JSON.`)) {
+                silo = [];
+                salvarERenderizar();
+                fecharRelatorio();
+            }
+        }
+
+        // Atalho Ctrl+Enter / Cmd+Enter para captura rápida na bancada
+        document.getElementById('graoInput').addEventListener('keydown', function(e) {
+            if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                e.preventDefault();
+                adicionarGrao();
+            }
+        });
+
+        // Inicialização
+        salvarERenderizar();
+    </script>
+</body>
+</html>
